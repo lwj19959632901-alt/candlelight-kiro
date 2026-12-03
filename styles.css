@@ -1,0 +1,332 @@
+/* Reset and base styles */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: linear-gradient(to bottom, #080605, #120d09);
+  color: #f5e6c8;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* Vignette overlay */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at center, transparent 40%, rgba(0, 0, 0, 0.6) 100%);
+  z-index: -1;
+}
+
+/* Grain texture */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"200\" height=\"200\" viewBox=\"0 0 200 200\"><filter id=\"n\"><feTurbulence type=\"fractalNoise\" baseFrequency=\"0.65\" numOctaves=\"3\" stitchTiles=\"stitch\"/></filter><rect width=\"100%\" height=\"100%\" filter=\"url(%23n)\" opacity=\"0.03\"/></svg>");
+  opacity: 0.5;
+  z-index: -1;
+  animation: grain 8s steps(10) infinite;
+}
+
+.reduce-motion body::after {
+  animation: none;
+}
+
+/* Candlelight app container */
+.candlelight-app {
+  width: 100%;
+  max-width: 480px;
+  padding: 20px;
+}
+
+/* Brand */
+.brand h1 {
+  font-size: 2rem;
+  color: #a89478;
+  text-align: center;
+  margin: 0 0 30px 0;
+  font-family: "Georgia", "Times New Roman", serif;
+}
+
+/* Stage */
+.stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+/* Time display */
+.time {
+  font-family: "Georgia", "Times New Roman", serif;
+  font-size: 5rem;
+  font-weight: 700;
+  color: #f5e6c8;
+  margin: 0;
+  line-height: 1;
+}
+
+/* Canvas */
+#candle {
+  width: 100%;
+  max-width: 200px;
+  height: 300px;
+  display: block;
+}
+
+/* Controls section */
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+}
+
+/* Duration presets */
+.duration-presets {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.duration-presets button {
+  padding: 8px 16px;
+  border: 1px solid #a89478;
+  background: transparent;
+  color: #a89478;
+  font-size: 0.9rem;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 100ms;
+}
+
+.duration-presets button:hover {
+  background: rgba(168, 148, 120, 0.1);
+}
+
+.duration-presets button[aria-pressed="true"] {
+  background: #a89478;
+  color: #080605;
+}
+
+/* Custom duration */
+.custom-duration {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.custom-duration label {
+  color: #a89478;
+  font-size: 0.9rem;
+}
+
+.custom-duration input {
+  padding: 10px 12px;
+  font-size: 1rem;
+  border: 1px solid #a89478;
+  background: rgba(8, 6, 5, 0.5);
+  color: #f5e6c8;
+  border-radius: 4px;
+  width: 120px;
+  text-align: center;
+}
+
+.custom-duration input[aria-invalid="true"] {
+  border-color: #ff6b1a;
+}
+
+.custom-duration p {
+  color: #ff6b1a;
+  font-size: 0.8rem;
+  margin: 0;
+}
+
+/* Action buttons */
+.action-buttons {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.action-buttons button {
+  padding: 12px 24px;
+  font-size: 1rem;
+  border: none;
+  background: #ff6b1a;
+  color: #080605;
+  font-weight: 600;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: transform 100ms, background 100ms;
+}
+
+.action-buttons button:hover {
+  background: #ffb347;
+  transform: translateY(-1px);
+}
+
+.action-buttons button:disabled {
+  background: #a89478;
+  cursor: not-allowed;
+}
+
+/* History section */
+.history {
+  width: 100%;
+  margin-top: 24px;
+}
+
+.history h2 {
+  font-size: 1rem;
+  color: #a89478;
+  margin: 0 0 12px 0;
+}
+
+.history ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.history-stub {
+  flex: 0 0 60px;
+  background: rgba(168, 148, 120, 0.1);
+  border-radius: 4px;
+  padding: 8px;
+  text-align: center;
+  font-size: 0.75rem;
+}
+
+.stub-time {
+  display: block;
+  color: #f5e6c8;
+  font-family: "Georgia", "Times New Roman", serif;
+  font-size: 0.9rem;
+  margin-bottom: 4px;
+}
+
+.stub-status {
+  color: #a89478;
+}
+
+/* Status region */
+#status {
+  margin: 16px 0;
+  color: #a89478;
+  text-align: center;
+  font-size: 0.95rem;
+}
+
+/* Dialog */
+dialog {
+  background: rgba(8, 6, 5, 0.95);
+  border: 2px solid #a89478;
+  border-radius: 8px;
+  padding: 24px;
+  max-width: 400px;
+  width: 90%;
+  color: #f5e6c8;
+}
+
+dialog h2 {
+  margin: 0 0 16px 0;
+  font-size: 1.25rem;
+  font-family: "Georgia", "Times New Roman", serif;
+}
+
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+
+dialog button {
+  padding: 10px 20px;
+  font-size: 1rem;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 100ms;
+}
+
+dialog .keep-burning {
+  background: #a89478;
+  color: #080605;
+  margin-right: 12px;
+}
+
+dialog .keep-burning:hover {
+  background: #8a7a60;
+}
+
+dialog .abandon {
+  background: #ff6b1a;
+  color: #080605;
+}
+
+dialog .abandon:hover {
+  background: #ffb347;
+}
+
+/* Focus rings */
+*:focus-visible {
+  outline: 2px solid #ffb347;
+  outline-offset: 3px;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 100ms !important;
+    animation-duration: 100ms !important;
+  }
+}
+
+/* Responsive */
+@media (max-width: 360px) {
+  .candlelight-app {
+    padding: 12px;
+  }
+
+  .brand h1 {
+    font-size: 1.5rem;
+  }
+
+  .time {
+    font-size: 3.5rem;
+  }
+
+  .duration-presets button {
+    padding: 6px 12px;
+    font-size: 0.8rem;
+  }
+
+  .action-buttons button {
+    padding: 10px 16px;
+    font-size: 0.9rem;
+  }
+}
+
+/* Grain animation */
+@keyframes grain {
+  0%, 100% { transform: translate(0, 0); }
+  20% { transform: translate(-2px, 2px); }
+  40% { transform: translate(2px, -2px); }
+  60% { transform: translate(-2px, -2px); }
+  80% { transform: translate(2px, 2px); }
+}

@@ -1,0 +1,13 @@
+{
+  "name": "candlelight",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A single-page focus timer where a candle burns down",
+  "scripts": {
+    "test": "node --test tests/state.test.mjs",
+    "check": "node scripts/check.mjs"
+  },
+  "keywords": ["focus", "timer", "pomodoro"],
+  "author": "",
+  "license": "MIT"
+}

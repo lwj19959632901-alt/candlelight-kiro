@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Candlelight</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="candlelight-app">
+    <header class="brand">
+      <h1>Candlelight</h1>
+    </header>
+    <main class="stage">
+      <p id="time" class="time">00:00</p>
+      <canvas id="candle" aria-hidden="true"></canvas>
+      <section class="controls">
+        <div class="duration-presets">
+          <button id="preset-15" aria-pressed="false">15 min</button>
+          <button id="preset-25" aria-pressed="true">25 min</button>
+          <button id="preset-45" aria-pressed="false">45 min</button>
+          <button id="preset-60" aria-pressed="false">60 min</button>
+        </div>
+        <div class="custom-duration">
+          <label for="custom">Custom minutes:</label>
+          <input id="custom" type="text" inputmode="numeric" aria-describedby="custom-msg">
+          <p id="custom-msg" aria-live="polite"></p>
+        </div>
+        <div class="action-buttons">
+          <button id="start-btn">Start</button>
+          <button id="pause-btn" aria-hidden="true">Pause</button>
+          <button id="give-up-btn" aria-hidden="true">Give up</button>
+          <button id="light-another-btn" aria-hidden="true">Light another</button>
+          <button id="mute-toggle" aria-pressed="false" aria-label="Toggle sound">Sound off</button>
+        </div>
+      </section>
+      <section class="history">
+        <h2>History</h2>
+        <ul id="history" role="list"></ul>
+      </section>
+    </main>
+    <p id="status" aria-live="polite"></p>
+    <dialog id="give-up" aria-modal="true" aria-labelledby="give-up-title">
+      <h2 id="give-up-title">End session?</h2>
+      <button class="keep-burning">Keep burning</button>
+      <button class="abandon">Give up</button>
+    </dialog>
+  </div>
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
