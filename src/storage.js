@@ -3,7 +3,7 @@ const KEY_MUTE = 'candlelight.muted.v1';
 const CAPACITY = 50;
 
 export function createStorage({ storage = globalThis.localStorage, now = Date.now } = {}) {
-  const history = loadHistory();
+  const records = loadHistory();
   let muted = loadMuted();
 
   function loadHistory() {
@@ -19,16 +19,18 @@ export function createStorage({ storage = globalThis.localStorage, now = Date.no
 
   function saveRecord(record) {
     try {
-      const updated = appendRecord(history, record, CAPACITY);
-      const json = serializeHistory(updated);
+      const updated = appendRecord(records, record, CAPACITY);
+      records.length = 0;
+      records.push(...updated);
+      const json = serializeHistory(records);
       storage.setItem(KEY_HISTORY, json);
     } catch (e) {
       console.warn('Failed to save history:', e);
     }
   }
 
-  function history() {
-    return history.slice();
+  function listRecords() {
+    return records.slice();
   }
 
   function loadMuted() {
@@ -51,7 +53,7 @@ export function createStorage({ storage = globalThis.localStorage, now = Date.no
     }
   }
 
-  return { loadHistory, saveRecord, history, loadMuted, saveMuted, parseHistory, appendRecord, serializeHistory, parseMuted };
+  return { loadHistory, saveRecord, history: listRecords, listRecords, loadMuted, saveMuted };
 }
 
 export function parseHistory(raw) {

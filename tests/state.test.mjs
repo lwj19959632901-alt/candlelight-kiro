@@ -1,5 +1,5 @@
-import { test } from "node:test";
-import { strictEqual, deepStrictEqual } from "node:assert";
+import { test } from 'node:test';
+import { strictEqual, deepStrictEqual } from 'node:assert';
 
 // Mulberry32 seeded pseudo-random generator
 class Mulberry32 {
@@ -142,43 +142,42 @@ function makeClock() {
 test('Pause for 300 seconds leaves remainingSec unchanged', () => {
   const { clock, advance } = makeClock();
   const timer = createTimer({ durationSec: 600, clock });
-  timer.start();  // startedAt = 0
-  advance(60000);  // now = 60000
-  timer.tick();    // remaining = 600000 - 60000 = 540000
-  advance(300000);  // now = 360000
-  const remainingBefore = timer.remainingSec;  // 600000 - 360000 = 240000 -> 240
-  timer.pause();    // frozenRemainingMs = 240000
-  advance(100000);  // now = 460000 (while paused)
-  const remainingAfter = timer.remainingSec;    // still 240 (frozen)
-  strictEqual(Math.round(remainingBefore), Math.round(remainingAfter));  // 240 === 240
+  timer.start();
+  advance(60000);
+  timer.tick();
+  timer.pause();           // freeze at 540s
+  const remainingBefore = timer.remainingSec;
+  advance(300000);         // 300s pass while PAUSED
+  const remainingAfter = timer.remainingSec;
+  strictEqual(Math.round(remainingBefore), Math.round(remainingAfter)); // 540 === 540
 });
 
 // Test 2: Resume after a pause counts only active time in focusedSec (Req 18.5, 3.14)
 test('Resume after a pause counts only active time in focusedSec', () => {
   const { clock, advance } = makeClock();
   const timer = createTimer({ durationSec: 600, clock });
-  timer.start();  // startedAt = 0
-  advance(100000);  // now = 100000
-  timer.tick();    // active = 100000, focusedSec = 100
-  advance(0);      // pause happens at same time
-  timer.pause();   // pauseStartedAt = 100000, frozenActiveMs = 100000
-  advance(300000);  // now = 400000
-  timer.resume();  // pausedTotalMs += 300000, pausedTotalMs = 300000
-  advance(50000);  // now = 450000
-  timer.tick();    // active = 450000 - 0 - 300000 = 150000, focusedSec = 150
-  strictEqual(Math.round(timer.focusedSec), 150);  // 150
+  timer.start();
+  advance(100000);
+  timer.tick();
+  advance(0);
+  timer.pause();
+  advance(300000);
+  timer.resume();
+  advance(50000);
+  timer.tick();
+  strictEqual(Math.round(timer.focusedSec), 150);
 });
 
 // Test 3: Crossing deadline while backgrounded yields exactly one completed (Req 18.6, 3.12)
 test('Crossing deadline while backgrounded yields exactly one completed event', () => {
   const { clock, advance } = makeClock();
   const timer = createTimer({ durationSec: 5, clock });
-  timer.start();  // startedAt = 0
-  advance(4000);  // now = 4000 (< deadline 5000)
-  timer.tick();   // still running
+  timer.start();
+  advance(4000);
+  timer.tick();
   strictEqual(timer.status, 'running');
-  advance(2000);  // now = 6000 (> deadline 5000)
-  timer.tick();   // completed
+  advance(2000);
+  timer.tick();
   strictEqual(timer.status, 'completed');
 });
 
@@ -206,7 +205,7 @@ test('Property 1: Remaining time follows the clamped formula', () => {
     const durationSec = rng.intRange(1, 10800);
     const { clock, advance } = makeClock();
     const timer = createTimer({ durationSec, clock });
-    timer.start();  // startedAt = 0
+    timer.start();
     let pausedTotalMs = 0;
     for (let j = 0; j < rng.intRange(5, 20); j++) {
       advance(rng.intRange(100, 600000));

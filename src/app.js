@@ -1,4 +1,4 @@
-import { createTimer } from './state.js';
+import { createTimer, parseMinutes } from './state.js';
 import { createStorage } from './storage.js';
 import { createAudioEngine } from './audio.js';
 import { createCandle } from './candle.js';
@@ -20,29 +20,47 @@ export function createApp({ document = globalThis.document, localStorage = globa
   const canvas = root.querySelector('#candle');
   const statusRegion = root.querySelector('#status');
   const historyList = root.querySelector('#history');
+  const startBtn = root.querySelector('#start-btn');
+  const pauseBtn = root.querySelector('#pause-btn');
+  const giveUpBtn = root.querySelector('#give-up-btn');
+  const lightAnotherBtn = root.querySelector('#light-another-btn');
+  const muteToggle = root.querySelector('#mute-toggle');
+  const customInput = root.querySelector('#custom');
+  const customMsg = root.querySelector('#custom-msg');
 
   const state = createStorage({ storage: localStorage });
   const audio = createAudioEngine({
     isMuted: () => state.loadMuted(),
-    AudioCtx
+    AudioCtx: AudioContext
   });
   const candle = createCandle(canvas);
 
   let timer = null;
   let durationSec = 25 * 60;
-  let frameTime = 0;
+  let sessionStartedAtWall = null;
+  let recordSeq = 0;
   let lastFrame = 0;
   let tickIntervalId = null;
   let frameRequestId = null;
+  let idleIntervalId = null;
   let reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let dialogOpener = null;
 
   function init() {
     applyReduceMotionClass();
     setupReduceMotionListener();
+    setupControls();
+    setupKeyboard();
+    setupCanvasResize();
     loadHistory();
     loadLastDuration();
     setupDurationControls();
+    syncMuteButton();
+    updateButtons();
+    resizeCanvas();
+    drawIdle();
+    startIdleLoop();
+    document.body.style.backgroundColor = '';
   }
 
   function applyReduceMotionClass() {
@@ -70,10 +88,6 @@ export function createApp({ document = globalThis.document, localStorage = globa
   }
 
   function setupDurationControls() {
-    const customInput = root.querySelector('#custom');
-    const customMsg = root.querySelector('#custom-msg');
-    const startBtn = root.querySelector('#start-btn');
-
     PRESETS.forEach(minutes => {
       const btn = root.querySelector('#preset-' + minutes);
       if (btn) {
@@ -88,6 +102,7 @@ export function createApp({ document = globalThis.document, localStorage = globa
         customInput.setAttribute('aria-invalid', 'false');
         customMsg.textContent = '';
         startBtn.disabled = false;
+        if (!timer) showPlannedDuration();
       } else {
         customInput.setAttribute('aria-invalid', 'true');
         customMsg.textContent = 'Enter a number between 1 and 180';
@@ -104,17 +119,26 @@ export function createApp({ document = globalThis.document, localStorage = globa
       const btn = root.querySelector('#preset-' + m);
       if (btn) btn.setAttribute('aria-pressed', m === minutes ? 'true' : 'false');
     });
-    root.querySelector('#custom').value = '';
-    root.querySelector('#custom').setAttribute('aria-invalid', 'false');
+    customInput.value = '';
+    customInput.setAttribute('aria-invalid', 'false');
+    customMsg.textContent = '';
+    startBtn.disabled = false;
+    if (!timer) showPlannedDuration();
+  }
+
+  function showPlannedDuration() {
+    timeDisplay.textContent = formatTime(durationSec);
+  }
+
+  function syncMuteButton() {
+    const muted = state.loadMuted();
+    muteToggle.textContent = muted ? 'Sound on' : 'Sound off';
+    muteToggle.setAttribute('aria-pressed', muted ? 'true' : 'false');
   }
 
   function setupControls() {
-    const pauseBtn = root.querySelector('#pause-btn');
-    const giveUpBtn = root.querySelector('#give-up-btn');
-    const lightAnotherBtn = root.querySelector('#light-another-btn');
-    const muteToggle = root.querySelector('#mute-toggle');
-
     pauseBtn.addEventListener('click', function() {
+      if (!timer) return;
       if (timer.status === 'running') {
         pauseSession();
       } else if (timer.status === 'paused') {
@@ -129,11 +153,10 @@ export function createApp({ document = globalThis.document, localStorage = globa
     muteToggle.addEventListener('click', function() {
       const muted = !state.loadMuted();
       state.saveMuted(muted);
-      muteToggle.textContent = muted ? 'Sound on' : 'Sound off';
-      muteToggle.setAttribute('aria-pressed', muted ? 'true' : 'false');
-      if (muted && timer) {
+      syncMuteButton();
+      if (muted) {
         audio.stopAmbient();
-      } else if (!muted && timer.status === 'running') {
+      } else if (timer && timer.status === 'running') {
         audio.startAmbient();
       }
     });
@@ -147,20 +170,19 @@ export function createApp({ document = globalThis.document, localStorage = globa
     });
 
     abandonBtn.addEventListener('click', function() {
+      if (!timer) {
+        dialog.close();
+        return;
+      }
+      stopSessionLoops();
+      audio.stopAmbient();
       timer.abandon();
-      const endedAt = Date.now();
-      state.saveRecord({
-        id: crypto.randomUUID(),
-        startedAt: timer.startedAt,
-        endedAt,
-        durationSec: timer.durationSec,
-        focusedSec: Math.round(timer.focusedSec),
-        status: 'abandoned'
-      });
+      saveSessionRecord('abandoned');
       loadHistory();
+      statusRegion.textContent = '';
       playPuff();
       showSmoke();
-      returnToIdle();
+      updateButtons();
       dialog.close();
     });
 
@@ -231,22 +253,25 @@ export function createApp({ document = globalThis.document, localStorage = globa
       const isInput = focusElement && (focusElement.tagName === 'INPUT' || focusElement.tagName === 'TEXTAREA' || focusElement.tagName === 'SELECT' || focusElement.hasAttribute('contenteditable'));
       const isButtonOrLink = focusElement && (focusElement.tagName === 'BUTTON' || (focusElement.tagName === 'A' && focusElement.hasAttribute('href')));
       const isModifier = e.ctrlKey || e.altKey || e.metaKey || e.shiftKey;
+      const status = timer ? timer.status : 'idle';
 
       if (e.code === 'Space' && !isInput && !isButtonOrLink && !isModifier) {
         e.preventDefault();
-        if (timer.status === 'idle' || timer.status === 'paused') {
+        if (status === 'idle' && !startBtn.disabled) {
           startSession();
-        } else if (timer.status === 'running') {
+        } else if (status === 'paused') {
+          resumeSession();
+        } else if (status === 'running') {
           pauseSession();
         }
       } else if (e.code === 'Escape' && !isInput && !isModifier) {
         e.preventDefault();
-        if (timer.status === 'running' || timer.status === 'paused') {
+        if (status === 'running' || status === 'paused') {
           openGiveUpDialog();
         }
       } else if (e.code === 'KeyR' && !isInput && !isModifier) {
         e.preventDefault();
-        if (timer.status === 'completed' || timer.status === 'abandoned') {
+        if (status === 'completed' || status === 'abandoned') {
           returnToIdle();
         }
       }
@@ -273,45 +298,95 @@ export function createApp({ document = globalThis.document, localStorage = globa
   }
 
   function startSession() {
+    if (timer) return;
+    stopIdleLoop();
     audio.ensureContext();
+    sessionStartedAtWall = Date.now();
     timer = createTimer({
       durationSec: durationSec,
       clock: function() { return performance.now(); }
     });
     timer.start();
     audio.startAmbient();
-
+    statusRegion.textContent = '';
     tickIntervalId = setInterval(function() {
       tick();
     }, TICK_INTERVAL);
-
+    lastFrame = 0;
+    updateDisplay();
+    updateButtons();
     frameLoop();
   }
 
+  function stopSessionLoops() {
+    if (tickIntervalId) {
+      clearInterval(tickIntervalId);
+      tickIntervalId = null;
+    }
+    if (frameRequestId) {
+      cancelAnimationFrame(frameRequestId);
+      frameRequestId = null;
+    }
+    stopIdleLoop();
+  }
+
+  function startIdleLoop() {
+    if (idleIntervalId) return;
+    idleIntervalId = setInterval(function() {
+      if (!timer) {
+        drawIdle();
+      } else if (timer.status === 'paused') {
+        drawCurrentState();
+      }
+    }, IDLE_REDRAW_INTERVAL);
+  }
+
+  function stopIdleLoop() {
+    if (idleIntervalId) {
+      clearInterval(idleIntervalId);
+      idleIntervalId = null;
+    }
+  }
+
   function pauseSession() {
+    if (!timer) return;
     timer.pause();
-    clearInterval(tickIntervalId);
-    cancelAnimationFrame(frameRequestId);
+    if (tickIntervalId) {
+      clearInterval(tickIntervalId);
+      tickIntervalId = null;
+    }
+    if (frameRequestId) {
+      cancelAnimationFrame(frameRequestId);
+      frameRequestId = null;
+    }
+    audio.stopAmbient();
+    updateDisplay();
+    updateButtons();
+    startIdleLoop();
   }
 
   function resumeSession() {
+    if (!timer) return;
+    stopIdleLoop();
     timer.resume();
     audio.startAmbient();
     tickIntervalId = setInterval(function() {
       tick();
     }, TICK_INTERVAL);
+    lastFrame = 0;
+    updateDisplay();
+    updateButtons();
     frameLoop();
   }
 
   function tick() {
+    if (!timer) return;
     const result = timer.tick();
-    if (result) {
-      if (result.type === 'completed') {
-        completeSession();
-      }
-    } else {
-      updateDisplay();
+    if (result && result.type === 'completed') {
+      completeSession();
+      return;
     }
+    updateDisplay();
   }
 
   function updateDisplay() {
@@ -339,27 +414,13 @@ export function createApp({ document = globalThis.document, localStorage = globa
   }
 
   function frameLoop() {
-    const now = performance.now();
-    const elapsed = now - lastFrame;
-
-    if (elapsed > IDLE_REDRAW_INTERVAL || timer.status === 'running') {
-      drawCurrentState();
-      lastFrame = now;
+    if (!timer || timer.status !== 'running') {
+      return;
     }
 
-    if (timer.status === 'running') {
-      frameRequestId = requestAnimationFrame(frameLoop);
-    } else if (timer.status === 'completed' || timer.status === 'abandoned') {
-      frameRequestId = requestAnimationFrame(function() {
-        drawCurrentState();
-        cancelAnimationFrame(frameRequestId);
-      });
-    } else if (timer.status === 'abandoned') {
-      frameRequestId = requestAnimationFrame(function() {
-        drawSmokeOnly();
-        cancelAnimationFrame(frameRequestId);
-      });
-    }
+    drawCurrentState();
+    lastFrame = performance.now();
+    frameRequestId = requestAnimationFrame(frameLoop);
   }
 
   function drawCurrentState() {
@@ -384,36 +445,55 @@ export function createApp({ document = globalThis.document, localStorage = globa
     });
   }
 
-  function drawSmokeOnly() {
-    const smokeProgress = (performance.now() - (timer.abandonedAt || performance.now())) / SMOKE_DURATION;
-    candle.draw({
-      mode: 'abandoned',
-      heightFraction: 0.12,
-      flameLevel: 0,
-      time: performance.now() / 1000,
-      smokeProgress: Math.min(smokeProgress, 1),
-      reduceMotion: reduceMotion
-    });
-  }
-
   function completeSession() {
-    clearInterval(tickIntervalId);
-    cancelAnimationFrame(frameRequestId);
+    stopSessionLoops();
     audio.stopAmbient();
     if (!state.loadMuted()) {
       playChime();
     }
+    saveSessionRecord('completed');
+    loadHistory();
+    statusRegion.textContent = 'Session complete! Well done.';
+    updateDisplay();
+    candle.draw({
+      mode: 'completed',
+      heightFraction: 0.12,
+      flameLevel: 0,
+      time: performance.now() / 1000,
+      smokeProgress: null,
+      reduceMotion: reduceMotion
+    });
+    updateButtons();
+  }
+
+  function recordId() {
+    if (globalThis.crypto && typeof globalThis.crypto.randomUUID === 'function') {
+      return globalThis.crypto.randomUUID();
+    }
+    recordSeq += 1;
+    return 'rec-' + Date.now() + '-' + recordSeq;
+  }
+
+  function saveSessionRecord(status) {
     state.saveRecord({
-      id: crypto.randomUUID(),
-      startedAt: timer.startedAt,
+      id: recordId(),
+      startedAt: sessionStartedAtWall || Date.now(),
       endedAt: Date.now(),
       durationSec: timer.durationSec,
       focusedSec: Math.round(timer.focusedSec),
-      status: 'completed'
+      status: status
     });
-    loadHistory();
-    statusRegion.textContent = 'Session complete! Well done.';
-    returnToIdle();
+  }
+
+  function updateButtons() {
+    const status = timer ? timer.status : 'idle';
+    const active = status === 'running' || status === 'paused';
+    const finished = status === 'completed' || status === 'abandoned';
+    startBtn.hidden = status !== 'idle';
+    pauseBtn.hidden = !active;
+    giveUpBtn.hidden = !active;
+    lightAnotherBtn.hidden = !finished;
+    pauseBtn.textContent = status === 'paused' ? 'Resume' : 'Pause';
   }
 
   function showSmoke() {
@@ -437,18 +517,15 @@ export function createApp({ document = globalThis.document, localStorage = globa
   }
 
   function returnToIdle() {
-    if (tickIntervalId) {
-      clearInterval(tickIntervalId);
-      tickIntervalId = null;
-    }
-    if (frameRequestId) {
-      cancelAnimationFrame(frameRequestId);
-      frameRequestId = null;
-    }
+    stopSessionLoops();
     timer = null;
-    timeDisplay.textContent = '00:00';
+    sessionStartedAtWall = null;
+    statusRegion.textContent = '';
     document.body.style.backgroundColor = '';
+    showPlannedDuration();
+    updateButtons();
     drawIdle();
+    startIdleLoop();
   }
 
   function drawIdle() {
@@ -463,6 +540,7 @@ export function createApp({ document = globalThis.document, localStorage = globa
   }
 
   function openGiveUpDialog() {
+    if (!timer) return;
     const dialog = root.querySelector('#give-up');
     dialogOpener = document.activeElement;
     dialog.showModal();
@@ -509,4 +587,8 @@ export function createApp({ document = globalThis.document, localStorage = globa
   }
 
   return { init };
+}
+
+if (typeof document !== "undefined" && document.querySelector(".candlelight-app")) {
+  createApp().init();
 }

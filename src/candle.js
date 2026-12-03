@@ -20,20 +20,20 @@ export function createCandle(canvas) {
     ctx.clearRect(0, 0, width, height);
 
     const candleWidth = Math.min(width * 0.4, 60);
-    const fullHeight = height * 0.7;
+    const fullHeight = height * 0.58;
     const candleHeight = frame.heightFraction * fullHeight;
 
     const centerX = width / 2;
-    const candleBottomY = height * 0.65;
+    const candleBottomY = height * 0.88;
 
     drawGlow(ctx, centerX, candleBottomY, candleWidth, candleHeight, frame.mode, frame.reduceMotion);
     drawLightPool(ctx, centerX, candleBottomY, candleWidth, frame.flameLevel, frame.reduceMotion);
     drawWaxBody(ctx, centerX, candleBottomY, candleWidth, candleHeight, frame.reduceMotion);
     drawWick(ctx, centerX, candleBottomY, candleWidth, candleHeight);
-    drawFlame(ctx, centerX, candleBottomY, candleWidth, frame.flameLevel, frame.reduceMotion, frame.time);
+    drawFlame(ctx, centerX, candleBottomY, candleWidth, candleHeight, frame.flameLevel, frame.reduceMotion, frame.time);
 
     if (frame.smokeProgress > 0 && !frame.reduceMotion) {
-      drawSmoke(ctx, centerX, candleBottomY, frame.smokeProgress, frame.reduceMotion);
+      drawSmoke(ctx, centerX, candleBottomY, candleHeight, frame.smokeProgress, frame.reduceMotion);
     }
   }
 
@@ -82,7 +82,7 @@ export function createCandle(canvas) {
     ctx.stroke();
   }
 
-  function drawFlame(ctx, cx, cy, width, flameLevel, reduceMotion, time) {
+  function drawFlame(ctx, cx, cy, width, height, flameLevel, reduceMotion, time) {
     if (flameLevel <= 0) {
       return;
     }
@@ -91,7 +91,7 @@ export function createCandle(canvas) {
     const baseWidth = width * 0.4;
 
     ctx.save();
-    ctx.translate(cx, cy - height - baseHeight * 0.3);
+    ctx.translate(cx, cy - height);
 
     if (!reduceMotion) {
       const flickerX = Math.sin(time * 15) * baseWidth * 0.1;
@@ -123,19 +123,18 @@ export function createCandle(canvas) {
     ctx.restore();
   }
 
-  function drawSmoke(ctx, cx, cy, progress, reduceMotion) {
+  function drawSmoke(ctx, cx, cy, height, progress, reduceMotion) {
     if (reduceMotion) {
       return;
     }
 
     const particles = 8;
+    const baseY = cy - height - 8;
     for (let i = 0; i < particles; i++) {
-      const age = progress * 3000;
-      const life = 3000 / particles * i;
       const alpha = Math.max(0, 1 - progress);
-      const size = 5 + progress * 20;
+      const size = 5 + progress * 16;
       const x = cx + (Math.random() - 0.5) * 30;
-      const y = cy - (cy - cy + 5) - life * 0.5;
+      const y = baseY - progress * 70 * (0.4 + (i / particles) * 0.6);
 
       ctx.beginPath();
       ctx.fillStyle = `rgba(150, 150, 150, ${alpha})`;
