@@ -2,6 +2,10 @@
 
 A single-page focus timer where a candle burns down over time. Built with vanilla HTML, CSS, and ES modules - no frameworks, no build step, no external dependencies.
 
+- **Live demo**: <https://lwj19959632901-alt.github.io/candlelight-kiro/>
+- **Demo video** (52 s): <https://youtu.be/_j4L5HXVCZQ>
+- **Built with Kiro** using spec-driven development. The requirements, design, and task list Kiro implemented live in [`.kiro/specs/candlelight/`](.kiro/specs/candlelight/). Prior work is disclosed in [DISCLOSURE.md](DISCLOSURE.md).
+
 ## Features
 
 - **Visual timer**: Watch the candle burn down as your session progresses
