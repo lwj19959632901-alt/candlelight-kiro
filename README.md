@@ -5,6 +5,7 @@ A single-page focus timer where a candle burns down over time. Built with vanill
 - **Live demo**: <https://lwj19959632901-alt.github.io/candlelight-kiro/>
 - **Demo video** (52 s): <https://youtu.be/_j4L5HXVCZQ>
 - **Built with Kiro** using spec-driven development. The requirements, design, and task list Kiro implemented live in [`.kiro/specs/candlelight/`](.kiro/specs/candlelight/). Prior work is disclosed in [DISCLOSURE.md](DISCLOSURE.md).
+- **Build log**: [What building Candlelight in Kiro taught me about spec-driven AI development](blog/kiroween-2026.html) (written for Kiroween 2026).
 
 ## Features
 
